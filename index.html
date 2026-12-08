@@ -91,6 +91,17 @@
   .eyebrow{font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:700; margin-bottom:6px;}
   .analogy-box{margin:16px 0; padding:14px 16px; background:color-mix(in srgb, var(--accent) 12%, var(--panel)); border:1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius:12px; font-size:14.5px;}
   .analogy-box b{color:var(--accent);}
+  .formula-box{margin:16px 0; padding:14px 16px; background:var(--panel2); border:1px solid var(--border); border-radius:12px; font-size:13.5px;}
+  .formula-box .fb-title{font-weight:700; font-size:13px; margin-bottom:8px; color:var(--text);}
+  .formula-box code{display:block; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:13.5px; background:var(--panel); padding:9px 11px; border-radius:8px; margin-bottom:10px; overflow-x:auto; white-space:pre-wrap; border:1px solid var(--border);}
+  .formula-box ul{margin:0; padding-left:18px;}
+  .formula-box li{margin-bottom:4px; color:var(--muted);}
+  .formula-box li b{color:var(--text);}
+  .example-box{margin:16px 0; padding:14px 16px; background:color-mix(in srgb, var(--good) 10%, var(--panel)); border:1px solid color-mix(in srgb, var(--good) 35%, var(--border)); border-radius:12px; font-size:13.5px;}
+  .example-box .fb-title{font-weight:700; font-size:13px; margin-bottom:6px; color:var(--good);}
+  .example-box ol{margin:8px 0 0; padding-left:20px;}
+  .example-box li{margin-bottom:4px;}
+  .example-box .ex-result{margin-top:8px; font-weight:700;}
   .faq{border:1px solid var(--border); border-radius:10px; margin-top:10px; overflow:hidden;}
   .faq summary{padding:12px 14px; cursor:pointer; font-weight:600; font-size:14px; list-style:none; display:flex; justify-content:space-between; align-items:center; background:var(--panel2);}
   .faq summary::-webkit-details-marker{display:none;}
@@ -214,6 +225,12 @@ const G = 10; // aceleração da gravidade simplificada p/ cálculos de sala de 
 function fmt(n, dec){ if(!isFinite(n)) return '—'; return n.toLocaleString('pt-BR',{minimumFractionDigits:dec||0, maximumFractionDigits:dec||2}); }
 function el(tag, cls, html){ const e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; }
 function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+/* registro de limpeza: cada simulação com animação (requestAnimationFrame/setInterval)
+   registra aqui sua função de parada, para não deixar loops rodando ao trocar de módulo */
+let _simCleanup = null;
+function onSimCleanup(fn){ _simCleanup = fn; }
+function runSimCleanup(){ if(_simCleanup){ try{ _simCleanup(); }catch(e){} _simCleanup=null; } }
 
 /* ---------- geração do prompt de IA ---------- */
 const HELP_TYPES = [
@@ -268,6 +285,25 @@ function renderTheory(container, module){
   const analogy = el('div','analogy-box');
   analogy.innerHTML = '<b>Analogia do bombeiro:</b> ' + t.analogy;
   p.appendChild(analogy);
+
+  if(module.formula){
+    const fb = el('div','formula-box');
+    let html = '<div class="fb-title">📐 Fórmula(s) principal(is)</div><code>'+module.formula+'</code>';
+    if(t.vars && t.vars.length){
+      html += '<ul>' + t.vars.map(v=>'<li><b>'+v[0]+'</b> — '+v[1]+'</li>').join('') + '</ul>';
+    }
+    fb.innerHTML = html;
+    p.appendChild(fb);
+  }
+  if(t.example){
+    const ex = el('div','example-box');
+    let html = '<div class="fb-title">✅ Exemplo resolvido</div><p style="margin:0;">'+t.example.statement+'</p>';
+    html += '<ol>' + t.example.steps.map(s=>'<li>'+s+'</li>').join('') + '</ol>';
+    html += '<div class="ex-result">'+t.example.result+'</div>';
+    ex.innerHTML = html;
+    p.appendChild(ex);
+  }
+
   t.faqs.forEach(f=>{
     const d = document.createElement('details');
     d.className='faq';
@@ -373,6 +409,12 @@ MODULES.push({
   theory:{
     intro:'Cinemática estuda o movimento sem se preocupar com suas causas: posição, velocidade e aceleração ao longo do tempo. É a base de quase toda questão de Física em concurso.',
     analogy:'Pense numa viatura saindo do quartel: a velocidade com que ela acelera e o tempo que leva para chegar à ocorrência são exatamente o que a cinemática calcula.',
+    vars:[['s, s0','posição / deslocamento (m)'],['v0','velocidade inicial (m/s)'],['v','velocidade final (m/s)'],['a','aceleração (m/s²)'],['t','tempo (s)'],['g','aceleração da gravidade ≈ 10 m/s² (queda livre)']],
+    example:{
+      statement:'Uma viatura parte a 5 m/s e acelera a 3 m/s² durante 4 s. Qual a velocidade final e a distância percorrida nesse intervalo?',
+      steps:['v = v0 + a·t = 5 + 3×4 = 17 m/s','s = v0·t + ½·a·t² = (5×4) + (0,5×3×4²) = 20 + 24 = 44 m'],
+      result:'Velocidade final: 17 m/s — Distância percorrida: 44 m.'
+    },
     faqs:[
       {q:'Qual a diferença entre MU e MUV?', a:'No Movimento Uniforme (MU) a velocidade não muda. No Movimento Uniformemente Variado (MUV) existe aceleração constante, ou seja, a velocidade cresce ou diminui de forma regular.'},
       {q:'Queda livre é um caso especial de quê?', a:'É um MUV em que a aceleração é a da gravidade (g ≈ 10 m/s²) e o objeto parte, em geral, do repouso em queda vertical.'},
@@ -408,14 +450,18 @@ MODULES.push({
           <input type="range" id="s-h" min="1" max="80" step="1" value="20"></div>
         <div class="control-row"><label>Tempo (t): <span class="val" id="v-t">3</span> s</label>
           <input type="range" id="s-t" min="0" max="12" step="0.1" value="3"></div>
+        <button class="btn btn-primary" id="cinPlay" style="align-self:flex-start;">▶ Simular movimento</button>
       </div>
       <div class="readout-grid" id="cinReadout"></div>
-      <div class="status-box" id="cinStatus">Ajuste os controles para ver o movimento em tempo real.</div>
+      <div class="status-box" id="cinStatus">Ajuste os controles ou clique em Simular para ver o movimento em ação.</div>
     `;
     const cv = root.querySelector('#cinCanvas'), ctx = cv.getContext('2d');
     let mode='mu';
+    let animT = null; // tempo "ao vivo" durante a animação; null = usa o slider
+    let rafId = null;
     const rowV0=root.querySelector('#row-v0'), rowA=root.querySelector('#row-a'), rowH=root.querySelector('#row-h');
     const sV0=root.querySelector('#s-v0'), sA=root.querySelector('#s-a'), sH=root.querySelector('#s-h'), sT=root.querySelector('#s-t');
+    const playBtn = root.querySelector('#cinPlay');
     root.querySelector('#cinMode').addEventListener('click', e=>{
       const b = e.target.closest('button'); if(!b) return;
       mode = b.dataset.mode;
@@ -423,14 +469,33 @@ MODULES.push({
       rowV0.style.display = mode==='queda' ? 'none':'block';
       rowA.style.display = mode==='muv' ? 'block':'none';
       rowH.style.display = mode==='queda' ? 'block':'none';
-      draw();
+      stopAnim(); draw();
     });
     root.querySelector('#cinMode button[data-mode="mu"]').classList.add('active');
     rowA.style.display='none'; rowH.style.display='none';
-    [sV0,sA,sH,sT].forEach(s=>s.addEventListener('input', draw));
+    [sV0,sA,sH,sT].forEach(s=>s.addEventListener('input', ()=>{ stopAnim(); draw(); }));
+
+    function stopAnim(){ if(rafId){ cancelAnimationFrame(rafId); rafId=null; } animT=null; playBtn.textContent='▶ Simular movimento'; }
+    onSimCleanup(stopAnim);
+
+    playBtn.addEventListener('click', ()=>{
+      if(rafId){ stopAnim(); draw(); return; }
+      const tFinal = parseFloat(sT.value);
+      const startTime = performance.now();
+      playBtn.textContent='⏸ Reiniciar';
+      function step(now){
+        const elapsed = (now-startTime)/1000;
+        animT = Math.min(elapsed, tFinal);
+        draw();
+        if(elapsed < tFinal){ rafId = requestAnimationFrame(step); }
+        else { rafId=null; animT=null; playBtn.textContent='▶ Simular movimento'; draw(); }
+      }
+      rafId = requestAnimationFrame(step);
+    });
 
     function draw(){
-      const v0 = parseFloat(sV0.value), a = parseFloat(sA.value), h = parseFloat(sH.value), t = parseFloat(sT.value);
+      const v0 = parseFloat(sV0.value), a = parseFloat(sA.value), h = parseFloat(sH.value);
+      const t = animT!==null ? animT : parseFloat(sT.value);
       root.querySelector('#v-v0').textContent = v0;
       root.querySelector('#v-a').textContent = a;
       root.querySelector('#v-h').textContent = h;
@@ -454,9 +519,9 @@ MODULES.push({
 
       const statusBox = root.querySelector('#cinStatus');
       statusBox.className='status-box ok';
-      statusBox.textContent = mode==='queda'
+      statusBox.textContent = (animT!==null ? '▶ Simulando... ' : '') + (mode==='queda'
         ? 'Corpo em queda livre — velocidade cresce ' + G + ' m/s a cada segundo.' + note
-        : 'Movimento calculado em tempo real a partir dos controles.' + note;
+        : 'Movimento calculado a partir dos controles.' + note);
 
       // desenho
       ctx.clearRect(0,0,cv.width,cv.height);
@@ -474,6 +539,9 @@ MODULES.push({
         const maxS = 200; // escala
         frac = clamp(Math.abs(s)/maxS,0,1);
         const x = 30 + frac*400*Math.sign(s||1);
+        // rastro
+        ctx.strokeStyle='rgba(79,140,255,.35)'; ctx.lineWidth=3;
+        ctx.beginPath(); ctx.moveTo(30,132); ctx.lineTo(clamp(x,10,440),132); ctx.stroke();
         ctx.font='26px sans-serif'; ctx.fillText('🚒', clamp(x,10,440), 132);
       }
     }
@@ -490,6 +558,12 @@ MODULES.push({
   theory:{
     intro:'A pressão dentro de um líquido em repouso aumenta com a profundidade. É por isso que um mergulhador sente mais pressão nos ouvidos quanto mais fundo desce, e é a base para entender bombas e mangueiras de incêndio.',
     analogy:'Em um mergulho de resgate, a pressão que o bombeiro sente aumenta quanto mais fundo ele desce — é o Teorema de Stevin agindo diretamente sobre o corpo dele.',
+    vars:[['P','pressão total no ponto (Pa ou kPa)'],['P0','pressão atmosférica ≈ 101,3 kPa'],['ρ','densidade do fluido (kg/m³; água=1000)'],['g','gravidade ≈ 10 m/s²'],['h','profundidade (m)'],['E','empuxo (N)'],['V','volume submerso (m³)']],
+    example:{
+      statement:'Um mergulhador de resgate está a 8 m de profundidade na água doce (ρ=1000 kg/m³). Qual a pressão total que ele sofre?',
+      steps:['Pressão da coluna de água = ρ·g·h = 1000×10×8 = 80.000 Pa = 80 kPa','P = P0 + ρ·g·h = 101,3 + 80 = 181,3 kPa'],
+      result:'Pressão total ≈ 181,3 kPa.'
+    },
     faqs:[
       {q:'O que é pressão hidrostática?', a:'É a pressão exercida por um fluido em repouso devido ao seu próprio peso. Ela depende apenas da profundidade, da densidade do fluido e da gravidade — não do formato do recipiente.'},
       {q:'Por que a pressão não depende da forma do recipiente?', a:'Porque o que importa é a coluna de líquido acima do ponto, ou seja, só a altura (profundidade) conta, não a largura ou o volume total.'},
@@ -597,6 +671,12 @@ MODULES.push({
   theory:{
     intro:'O Princípio de Pascal diz que a pressão aplicada em um ponto de um líquido em repouso se transmite integralmente a todos os pontos do líquido. É o que permite multiplicar forças em macacos e elevadores hidráulicos.',
     analogy:'A escada mecânica e os macacos hidráulicos usados para abrir portas em resgates funcionam assim: uma pequena força em um pistão fino vira uma força enorme no pistão largo.',
+    vars:[['F1, F2','força aplicada em cada pistão (N)'],['A1, A2','área de cada pistão (mesma unidade, ex. cm²)']],
+    example:{
+      statement:'Em um macaco hidráulico, aplica-se F1=20 N em um pistão de área A1=4 cm². O pistão de saída tem A2=60 cm². Qual a força obtida?',
+      steps:['A pressão é igual nos dois lados: F1/A1 = F2/A2','F2 = F1×(A2/A1) = 20×(60/4) = 20×15'],
+      result:'F2 = 300 N.'
+    },
     faqs:[
       {q:'Por que uma força pequena pode levantar algo pesado?', a:'Porque a pressão é igual nos dois pistões (F/A constante). Se a área do segundo pistão é muito maior, a força nele também será muito maior, mantendo a mesma pressão.'},
       {q:'O que eu "perco" em troca de multiplicar a força?', a:'Distância/deslocamento: o pistão maior se move bem menos do que o pistão pequeno, para o volume de líquido deslocado ser o mesmo dos dois lados.'},
@@ -622,13 +702,31 @@ MODULES.push({
           <input type="range" id="pa-a1" min="2" max="40" step="1" value="10"></div>
         <div class="control-row"><label>Área do pistão 2 (A2): <span class="val" id="pa-va2">100</span> cm²</label>
           <input type="range" id="pa-a2" min="20" max="400" step="10" value="100"></div>
+        <button class="btn btn-primary" id="paPush" style="align-self:flex-start;">⬇ Aplicar força no pistão 1</button>
       </div>
       <div class="readout-grid" id="paReadout"></div>
       <div class="status-box ok" id="paStatus"></div>
     `;
     const cv = root.querySelector('#pascalCanvas'), ctx = cv.getContext('2d');
     const f1s=root.querySelector('#pa-f'), a1s=root.querySelector('#pa-a1'), a2s=root.querySelector('#pa-a2');
-    function update(){
+    const pushBtn = root.querySelector('#paPush');
+    let pushFrac = 0, rafId = null; // 0=repouso, 1=pistão 1 totalmente empurrado
+    function stopAnim(){ if(rafId){ cancelAnimationFrame(rafId); rafId=null; } }
+    onSimCleanup(stopAnim);
+    pushBtn.addEventListener('click', ()=>{
+      stopAnim();
+      const start = performance.now(), dur=900, goingDown = pushFrac < 0.5;
+      pushBtn.disabled = true;
+      function step(now){
+        const t = clamp((now-start)/dur, 0, 1);
+        pushFrac = goingDown ? t : 1-t;
+        draw();
+        if(t<1){ rafId=requestAnimationFrame(step); } else { rafId=null; pushBtn.disabled=false; }
+      }
+      rafId = requestAnimationFrame(step);
+    });
+    function update(){ draw(); }
+    function draw(){
       const F1=parseFloat(f1s.value), A1=parseFloat(a1s.value), A2=parseFloat(a2s.value);
       root.querySelector('#pa-vf').textContent=F1;
       root.querySelector('#pa-va1').textContent=A1;
@@ -645,11 +743,14 @@ MODULES.push({
       const baseY=170, floorY=175;
       ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--border'); ctx.lineWidth=2;
       ctx.beginPath(); ctx.moveTo(10,floorY); ctx.lineTo(470,floorY); ctx.stroke();
+      // deslocamento do pistão 1 para baixo, e do pistão 2 para cima (proporcional, volume constante)
+      const desloc1 = pushFrac*28;
+      const desloc2 = pushFrac*28*(A1/A2); // pistão largo sobe bem menos
       // cilindro 1 (esquerda, estreito)
       const w1 = 20+clamp(A1,2,40)*0.8, x1=90-w1/2;
       ctx.fillStyle='rgba(79,140,255,.22)'; ctx.fillRect(x1, 70, w1, 100);
       ctx.strokeRect(x1,70,w1,100);
-      ctx.fillStyle='#8899bb'; ctx.fillRect(x1, 60, w1, 10);
+      ctx.fillStyle='#8899bb'; ctx.fillRect(x1, 60+desloc1, w1, 10);
       ctx.font='11px sans-serif'; ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--muted');
       ctx.fillText('A1', x1+w1/2-8, 90);
       // cilindro 2 (direita, largo)
@@ -657,13 +758,13 @@ MODULES.push({
       ctx.fillStyle='rgba(79,140,255,.22)'; ctx.fillRect(x2, 70, w2, 100);
       ctx.strokeRect(x2,70,w2,100);
       const liftFrac = clamp(A2/A1,1,40)/40;
-      ctx.fillStyle='#8899bb'; ctx.fillRect(x2, 60-liftFrac*30, w2, 10);
+      ctx.fillStyle='#8899bb'; ctx.fillRect(x2, 60-liftFrac*30+30*liftFrac-desloc2, w2, 10);
       ctx.fillText('A2', x2+w2/2-8, 90);
       // tubo conectando
       ctx.strokeStyle='rgba(79,140,255,.6)'; ctx.lineWidth=6;
       ctx.beginPath(); ctx.moveTo(x1+w1, 165); ctx.lineTo(x2, 165); ctx.stroke();
     }
-    [f1s,a1s,a2s].forEach(s=>s.addEventListener('input', update)); update();
+    [f1s,a1s,a2s].forEach(s=>s.addEventListener('input', update)); draw();
   }
 });
 
@@ -676,6 +777,12 @@ MODULES.push({
   theory:{
     intro:'Hidrodinâmica estuda fluidos em movimento. A equação da continuidade explica por que a água sai com mais força de um bocal estreito, e Bernoulli relaciona pressão, velocidade e altura num fluido em escoamento.',
     analogy:'Quando o bombeiro aperta o bocal da mangueira, a área diminui e a água sai em jato forte — é a mesma física de tampar parcialmente a saída de uma mangueira de jardim.',
+    vars:[['Q','vazão (m³/s ou L/s)'],['A','área da seção (m²)'],['v','velocidade do fluido (m/s)'],['P','pressão (Pa)'],['ρ','densidade do fluido (água=1000 kg/m³)'],['h','altura (m)']],
+    example:{
+      statement:'Uma bomba fornece vazão de 6 L/s (0,006 m³/s) por um bocal de área 3 cm² (0,0003 m²). Qual a velocidade de saída da água?',
+      steps:['Q = A·v → v = Q/A','v = 0,006 / 0,0003'],
+      result:'v = 20 m/s.'
+    },
     faqs:[
       {q:'Por que a mangueira "chuta" quando a água sai com força?', a:'Pela 3ª Lei de Newton: a água é lançada para frente com uma força, e a reação empurra a mangueira (e o bombeiro) para trás. Quanto maior a velocidade de saída, maior o efeito.'},
       {q:'O que é vazão (Q)?', a:'É o volume de fluido que passa por uma seção por unidade de tempo (Q = A·v). Em uma bomba, a vazão costuma ser fixada; reduzir a área do bocal aumenta a velocidade de saída.'},
@@ -719,26 +826,24 @@ MODULES.push({
     `;
     const cv=root.querySelector('#hdCanvas'), ctx=cv.getContext('2d');
     const Q_FIXA = 0.004; // m³/s (vazão fixa da bomba, simplificada)
-    let diametroMM = 12, bombaLigada=false;
+    let diametroMM = 12, bombaLigada=false, rafId=null;
+    // partículas de água dentro do cano (x entre 20 e 460)
+    let particles = Array.from({length:14}, (_,i)=> 20 + i*31);
     root.querySelector('#bocalSeg button[data-d="12"]').classList.add('active');
     root.querySelector('#bocalSeg').addEventListener('click', e=>{
       const b=e.target.closest('button'); if(!b) return;
       diametroMM = parseFloat(b.dataset.d);
       root.querySelectorAll('#bocalSeg button').forEach(x=>x.classList.toggle('active', x===b));
-      update();
+      updateReadouts();
     });
-    root.querySelector('#btnBomba').addEventListener('click', ()=>{ bombaLigada = !bombaLigada; update(); });
+    root.querySelector('#btnBomba').addEventListener('click', ()=>{ bombaLigada = !bombaLigada; updateReadouts(); });
+    function stopAnim(){ if(rafId){ cancelAnimationFrame(rafId); rafId=null; } }
+    onSimCleanup(stopAnim);
 
-    function update(){
-      const r = texto => texto;
+    function updateReadouts(){
       const raioM = (diametroMM/1000)/2;
       const area = Math.PI*raioM*raioM;
       const st = root.querySelector('#hdStatus');
-      ctx.clearRect(0,0,cv.width,cv.height);
-      ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--border'); ctx.lineWidth=2;
-      ctx.strokeRect(20,60,380,25);
-      const bocalH = 10+diametroMM*1.3;
-      ctx.strokeRect(400,70-bocalH/2+12.5,40,bocalH);
       if(!bombaLigada){
         root.querySelector('#hdReadout').innerHTML='';
         st.className='status-box warn'; st.textContent='Bomba desligada — sem pressão, sem vazão.';
@@ -753,11 +858,38 @@ MODULES.push({
       st.textContent = diametroMM<=6 ? 'Bocal fino: menor área, maior velocidade de saída (jato forte e longo).' :
                         diametroMM>=20 ? 'Bocal grosso: maior área, menor velocidade (jato curto, mais volume de água).' :
                         'Bocal médio: equilíbrio entre alcance e volume de água.';
-      // jato animado (estático, representando o fluxo)
-      ctx.fillStyle='rgba(79,140,255,.5)';
-      for(let i=0;i<6;i++){ ctx.beginPath(); ctx.arc(445+i*6, 72, 2.2, 0, Math.PI*2); ctx.fill(); }
     }
-    update();
+
+    function frame(){
+      ctx.clearRect(0,0,cv.width,cv.height);
+      ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--border'); ctx.lineWidth=2;
+      ctx.strokeRect(20,60,380,25);
+      const bocalH = 10+diametroMM*1.3;
+      ctx.strokeRect(400,70-bocalH/2+12.5,40,bocalH);
+      if(bombaLigada){
+        const raioM = (diametroMM/1000)/2, area = Math.PI*raioM*raioM;
+        const v = Q_FIXA/area;
+        const speedPx = clamp(v*1.6, 2, 14);
+        ctx.fillStyle='rgba(79,140,255,.55)';
+        particles = particles.map(x=>{
+          let nx = x + speedPx;
+          if(nx>475) nx = 20 + (nx-475);
+          return nx;
+        });
+        particles.forEach(x=>{
+          if(x<460){ ctx.beginPath(); ctx.arc(x,72,3,0,Math.PI*2); ctx.fill(); }
+          else { // jato saindo do bocal
+            ctx.beginPath(); ctx.arc(clamp(x,460,478),72,2.2,0,Math.PI*2); ctx.fill();
+          }
+        });
+      } else {
+        ctx.fillStyle='rgba(136,153,187,.4)';
+        particles.forEach(x=>{ if(x<460){ ctx.beginPath(); ctx.arc(x,72,3,0,Math.PI*2); ctx.fill(); } });
+      }
+      rafId = requestAnimationFrame(frame);
+    }
+    updateReadouts();
+    rafId = requestAnimationFrame(frame);
 
     const v2s = root.querySelector('#bn-v2'), hs = root.querySelector('#bn-h');
     function updateBernoulli(){
@@ -785,6 +917,12 @@ MODULES.push({
   theory:{
     intro:'Calor se propaga de três formas: condução (contato direto, sólidos), convecção (movimento de fluidos aquecidos) e radiação (ondas eletromagnéticas, não precisa de meio material). Entender isso é essencial para prever o comportamento do fogo.',
     analogy:'Em um incêndio, a fumaça e o ar quente sobem por convecção, o metal da porta esquenta por condução, e o calor que você sente à distância da chama chega por radiação.',
+    vars:[['Φ','taxa de calor transferido por condução (W)'],['k','condutividade térmica do material (W/m·°C)'],['A','área da seção (m²)'],['ΔT','diferença de temperatura entre as extremidades (°C)'],['L','comprimento/espessura do material (m)']],
+    example:{
+      statement:'Uma barra de ferro (k=80 W/m·°C) tem área de seção 0,0004 m² e 0,5 m de comprimento. Se há 100°C de diferença entre as pontas, qual a taxa de calor conduzido?',
+      steps:['Φ = k·A·ΔT / L = 80×0,0004×100 / 0,5'],
+      result:'Φ = 6,4 W.'
+    },
     faqs:[
       {q:'Qual material conduz calor mais rápido?', a:'Metais como alumínio e ferro são bons condutores (alta condutividade térmica k); madeira e ar são isolantes (k baixo), conduzindo calor muito mais devagar.'},
       {q:'Por que o teto de um cômodo em chamas fica mais quente primeiro?', a:'Por convecção: o ar quente é menos denso e sobe, acumulando calor e gases quentes na parte superior do ambiente — por isso bombeiros se abaixam ao entrar em incêndios.'},
@@ -814,10 +952,12 @@ MODULES.push({
         </div>
         <div class="control-row"><label>Tempo de aquecimento: <span class="val" id="term-vt">2</span> s</label>
           <input type="range" id="term-t" min="0" max="10" step="0.5" value="2"></div>
+        <button class="btn btn-primary" id="termPlay" style="align-self:flex-start;">▶ Aquecer em tempo real</button>
       </div>
       <div class="status-box ok" id="termStatus"></div>
 
       <h3 style="margin-top:22px;">Convecção e radiação</h3>
+      <canvas id="procCanvas" width="480" height="120" aria-label="Animação de convecção e radiação"></canvas>
       <div class="seg" id="procSeg">
         <button data-p="conducao" class="active">Condução</button>
         <button data-p="conveccao">Convecção</button>
@@ -827,14 +967,30 @@ MODULES.push({
     `;
     const cv=root.querySelector('#termCanvas'), ctx=cv.getContext('2d');
     const matSel=root.querySelector('#termMaterial'), tSlider=root.querySelector('#term-t');
+    const playBtn = root.querySelector('#termPlay');
+    let liveT = null, rafId1 = null;
     function tempColor(frac){
       // frac 0 (frio) -> 1 (quente): azul a vermelho
       const r = Math.round(60+frac*195), g = Math.round(90-frac*70), b = Math.round(220-frac*210);
       return 'rgb('+clamp(r,0,255)+','+clamp(g,0,255)+','+clamp(b,0,255)+')';
     }
+    function stopAnim1(){ if(rafId1){ cancelAnimationFrame(rafId1); rafId1=null; } liveT=null; playBtn.textContent='▶ Aquecer em tempo real'; }
+    playBtn.addEventListener('click', ()=>{
+      if(rafId1){ stopAnim1(); updateTerm(); return; }
+      const tFinal = parseFloat(tSlider.value);
+      const start = performance.now();
+      playBtn.textContent='⏸ Reiniciar';
+      function step(now){
+        liveT = Math.min((now-start)/1000, tFinal);
+        updateTerm();
+        if(liveT < tFinal){ rafId1=requestAnimationFrame(step); } else { rafId1=null; liveT=null; playBtn.textContent='▶ Aquecer em tempo real'; updateTerm(); }
+      }
+      rafId1 = requestAnimationFrame(step);
+    });
     function updateTerm(){
-      const k = parseFloat(matSel.value), t = parseFloat(tSlider.value);
-      root.querySelector('#term-vt').textContent = t;
+      const k = parseFloat(matSel.value);
+      const t = liveT!==null ? liveT : parseFloat(tSlider.value);
+      root.querySelector('#term-vt').textContent = t.toFixed(1);
       ctx.clearRect(0,0,cv.width,cv.height);
       const barY=40, barH=30, barX=40, barW=400;
       const n=40;
@@ -851,21 +1007,70 @@ MODULES.push({
       ctx.font='20px sans-serif'; ctx.fillText('🔥', barX-10, barY+24);
       const st = root.querySelector('#termStatus');
       const nome = k>=200?'alumínio':k>=50?'ferro':'madeira';
-      st.textContent = 'Com '+nome+', o calor se propagou por cerca de '+fmt(reach*100,0)+'% da barra em '+t+' s. '+(k<1?'Materiais isolantes propagam calor muito devagar.':'Metais conduzem calor rapidamente.');
+      st.textContent = (liveT!==null?'▶ Aquecendo... ':'') + 'Com '+nome+', o calor se propagou por cerca de '+fmt(reach*100,0)+'% da barra em '+t.toFixed(1)+' s. '+(k<1?'Materiais isolantes propagam calor muito devagar.':'Metais conduzem calor rapidamente.');
     }
-    matSel.addEventListener('change', updateTerm); tSlider.addEventListener('input', updateTerm); updateTerm();
+    matSel.addEventListener('change', ()=>{ stopAnim1(); updateTerm(); }); tSlider.addEventListener('input', ()=>{ stopAnim1(); updateTerm(); }); updateTerm();
 
     const procMsgs = {
       conducao:'Condução: o calor passa de partícula a partícula por contato direto, sem transporte de matéria. É assim que uma porta de metal esquenta durante um incêndio do outro lado.',
       conveccao:'Convecção: o ar (ou água) aquecido fica menos denso, sobe, e é substituído por fluido mais frio, criando uma circulação. Em incêndios, gases quentes e fumaça se acumulam no teto por isso.',
       radiacao:'Radiação: energia térmica se propaga em ondas eletromagnéticas, sem precisar de um meio material — por isso você sente o calor de uma chama à distância, inclusive através do vácuo.'
     };
+    let procTipo = 'conducao';
     root.querySelector('#procSeg').addEventListener('click', e=>{
       const b=e.target.closest('button'); if(!b) return;
+      procTipo = b.dataset.p;
       root.querySelectorAll('#procSeg button').forEach(x=>x.classList.toggle('active', x===b));
-      root.querySelector('#procStatus').textContent = procMsgs[b.dataset.p];
+      root.querySelector('#procStatus').textContent = procMsgs[procTipo];
     });
     root.querySelector('#procStatus').textContent = procMsgs.conducao;
+
+    // animação contínua do processo selecionado
+    const pcv = root.querySelector('#procCanvas'), pctx = pcv.getContext('2d');
+    let rafId2 = null, phase = 0;
+    function stopAnim2(){ if(rafId2) cancelAnimationFrame(rafId2); rafId2=null; }
+    function animProc(){
+      phase += 0.035;
+      pctx.clearRect(0,0,pcv.width,pcv.height);
+      const border = getComputedStyle(document.documentElement).getPropertyValue('--border');
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent');
+      const danger = getComputedStyle(document.documentElement).getPropertyValue('--danger');
+      if(procTipo==='conducao'){
+        pctx.font='24px sans-serif'; pctx.fillText('🔥',20,90);
+        pctx.strokeStyle=border; pctx.lineWidth=2; pctx.strokeRect(60,70,380,20);
+        for(let i=0;i<10;i++){
+          const x = 65+i*37 + 8*Math.sin(phase*2+i);
+          const heat = clamp(1-i/9,0,1);
+          pctx.fillStyle = tempColor(heat);
+          pctx.beginPath(); pctx.arc(x,80,6,0,Math.PI*2); pctx.fill();
+        }
+      } else if(procTipo==='conveccao'){
+        pctx.font='22px sans-serif'; pctx.fillText('🔥',225,105);
+        for(let i=0;i<8;i++){
+          const t = ((phase*20+i*14)%100)/100;
+          const x = 180+((i*53)%140);
+          const y = 95 - t*80;
+          pctx.fillStyle = 'rgba(255,'+Math.round(140-t*100)+','+Math.round(60-t*50)+','+(1-t*0.6)+')';
+          pctx.beginPath(); pctx.arc(x,y,5,0,Math.PI*2); pctx.fill();
+        }
+        pctx.font='11px sans-serif'; pctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--muted');
+        pctx.fillText('ar quente sobe', 360, 25);
+      } else {
+        pctx.font='26px sans-serif'; pctx.fillText('🔥',40,65);
+        pctx.strokeStyle = danger; pctx.lineWidth=2;
+        for(let i=0;i<4;i++){
+          const r = 20+((phase*40+i*25)%160);
+          pctx.globalAlpha = clamp(1-r/160,0,1);
+          pctx.beginPath(); pctx.arc(55,60,r,-0.5,0.5); pctx.stroke();
+        }
+        pctx.globalAlpha=1;
+        pctx.font='22px sans-serif'; pctx.fillText('🧑‍🚒', 350, 70);
+      }
+      rafId2 = requestAnimationFrame(animProc);
+    }
+    rafId2 = requestAnimationFrame(animProc);
+
+    onSimCleanup(()=>{ stopAnim1(); stopAnim2(); });
   }
 });
 
@@ -878,6 +1083,12 @@ MODULES.push({
   theory:{
     intro:'A Dinâmica estuda as forças que causam ou alteram o movimento (Leis de Newton). Em um plano inclinado, o peso se decompõe em uma componente que "empurra" o corpo rampa abaixo e outra que pressiona a rampa, equilibrada pela normal.',
     analogy:'Descer uma vítima por uma prancha inclinada ou arrastar um equipamento por uma rampa: quanto maior o ângulo, maior a tendência de escorregar, e o atrito é o que pode segurar a carga no lugar.',
+    vars:[['m','massa (kg)'],['g','gravidade ≈ 10 m/s²'],['θ','ângulo do plano com a horizontal'],['N','força normal (N)'],['μ','coeficiente de atrito (adimensional)'],['Fat','força de atrito (N)']],
+    example:{
+      statement:'Um bloco de 20 kg está sobre um plano inclinado a 37° (sen37°≈0,6; cos37°≈0,8), com coeficiente de atrito μ=0,4. O bloco desliza?',
+      steps:['Px = m·g·senθ = 20×10×0,6 = 120 N','N = m·g·cosθ = 20×10×0,8 = 160 N','Fat máximo = μ·N = 0,4×160 = 64 N','Como Px (120 N) > Fat máximo (64 N), o bloco desliza'],
+      result:'O bloco desliza, com aceleração a = (120−64)/20 = 2,8 m/s².'
+    },
     faqs:[
       {q:'O que diz a 1ª Lei de Newton (Inércia)?', a:'Um corpo em repouso ou em movimento retilíneo uniforme permanece assim, a menos que uma força resultante diferente de zero atue sobre ele.'},
       {q:'O que é a força normal?', a:'É a força de reação da superfície, sempre perpendicular a ela, que equilibra a componente do peso que "aperta" o corpo contra o plano.'},
@@ -910,7 +1121,16 @@ MODULES.push({
     `;
     const cv = root.querySelector('#planoCanvas'), ctx = cv.getContext('2d');
     const angS=root.querySelector('#pl-ang'), mS=root.querySelector('#pl-m'), muS=root.querySelector('#pl-mu');
-    function update(){
+    let fracPos = 0.15, rafId=null, lastTime=null;
+    function stopAnim(){ if(rafId){ cancelAnimationFrame(rafId); rafId=null; } lastTime=null; }
+    onSimCleanup(stopAnim);
+    function loop(now){
+      if(lastTime===null) lastTime=now;
+      const dt = (now-lastTime)/1000; lastTime=now;
+      draw(dt);
+      rafId = requestAnimationFrame(loop);
+    }
+    function draw(dt){
       const angDeg = parseFloat(angS.value), m = parseFloat(mS.value), mu = parseFloat(muS.value);
       root.querySelector('#pl-vang').textContent = angDeg;
       root.querySelector('#pl-vm').textContent = m;
@@ -928,13 +1148,21 @@ MODULES.push({
       if(desliza){ st.className='status-box warn'; st.textContent='O bloco DESLIZA rampa abaixo — Px ('+fmt(Px,1)+' N) supera o atrito máximo ('+fmt(FatMax,1)+' N). Aceleração ≈ '+fmt(a,2)+' m/s².'; }
       else { st.className='status-box ok'; st.textContent='O bloco permanece em EQUILÍBRIO — o atrito ('+fmt(FatMax,1)+' N) é suficiente para segurar a componente do peso ('+fmt(Px,1)+' N).'; }
 
+      // avança a posição do bloco se estiver deslizando (animação contínua); senão mantém parado
+      if(desliza && dt){
+        fracPos += (a*0.04 + 0.03)*dt*2;
+        if(fracPos > 0.95) fracPos = 0.15; // reinicia a descida
+      } else if(dt){
+        fracPos = clamp(fracPos, 0.1, 0.9); // mantém posição parada quando em equilíbrio
+      }
+
       ctx.clearRect(0,0,cv.width,cv.height);
       const baseX=40, baseY=200, len=380;
       const topX = baseX+len*Math.cos(rad), topY = baseY-len*Math.sin(rad);
       ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--border'); ctx.lineWidth=2;
       ctx.beginPath(); ctx.moveTo(baseX,baseY); ctx.lineTo(baseX+len,baseY); ctx.lineTo(topX,topY); ctx.closePath(); ctx.stroke();
       ctx.fillStyle='rgba(79,140,255,.12)'; ctx.fill();
-      const frac = 0.55;
+      const frac = desliza ? fracPos : 0.55;
       const bx = baseX + len*frac*Math.cos(rad), by = baseY - len*frac*Math.sin(rad);
       ctx.save(); ctx.translate(bx,by); ctx.rotate(-rad);
       ctx.fillStyle = desliza ? getComputedStyle(document.documentElement).getPropertyValue('--danger') : getComputedStyle(document.documentElement).getPropertyValue('--good');
@@ -943,7 +1171,8 @@ MODULES.push({
       ctx.font='12px sans-serif'; ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--muted');
       ctx.fillText(angDeg+'°', baseX+34, baseY-8);
     }
-    [angS,mS,muS].forEach(s=>s.addEventListener('input', update)); update();
+    [angS,mS,muS].forEach(s=>s.addEventListener('input', ()=>{ if(!rafId) draw(0); }));
+    rafId = requestAnimationFrame(loop);
   }
 });
 
@@ -956,6 +1185,12 @@ MODULES.push({
   theory:{
     intro:'Calor sensível muda a temperatura de um corpo; calor latente muda seu estado físico sem alterar a temperatura. Já a dilatação térmica faz materiais aumentarem de tamanho quando aquecidos.',
     analogy:'A água de um treinamento de combate a incêndio continua a 100°C enquanto ferve (calor latente), e tubulações metálicas de um prédio em chamas se dilatam e podem empenar ou romper com o calor.',
+    vars:[['Q','quantidade de calor (J)'],['m','massa (kg)'],['c','calor específico (J/kg·°C; água=4200)'],['ΔT','variação de temperatura (°C)'],['L','calor latente (J/kg)'],['L0','comprimento inicial (m)'],['α','coeficiente de dilatação linear (/°C)'],['ΔL','variação de comprimento (m)']],
+    example:{
+      statement:'2 kg de água (c=4200 J/kg°C) recebem 8400 J de calor. Qual a variação de temperatura? E uma barra de ferro de 3 m (α=12×10⁻⁶/°C) sofrendo ΔT=150°C, quanto se dilata?',
+      steps:['ΔT = Q/(m·c) = 8400/(2×4200) = 1°C','ΔL = L0·α·ΔT = 3×0,000012×150 = 0,0054 m'],
+      result:'A água esquenta 1°C; a barra se dilata 5,4 mm.'
+    },
     faqs:[
       {q:'Qual a diferença entre calor sensível e calor latente?', a:'Calor sensível (Q=m·c·ΔT) altera a temperatura do corpo. Calor latente (Q=m·L) é usado inteiramente para mudar o estado físico, sem variar a temperatura durante a mudança.'},
       {q:'Por que a água não passa de 100°C enquanto ferve?', a:'Porque, durante a ebulição, todo o calor fornecido é usado para romper as ligações entre as moléculas (calor latente), não para aumentar a temperatura.'},
@@ -980,6 +1215,7 @@ MODULES.push({
         <div class="control-row"><label>Calor fornecido (Q): <span class="val" id="cal-vq">4200</span> J</label>
           <input type="range" id="cal-q" min="0" max="50000" step="500" value="4200"></div>
       </div>
+      <canvas id="calCanvas" width="480" height="100" aria-label="Panela de água aquecendo"></canvas>
       <div class="readout-grid" id="calReadout"></div>
       <div class="status-box ok" id="calStatus"></div>
 
@@ -1001,6 +1237,29 @@ MODULES.push({
     const mS=root.querySelector('#cal-m'), qS=root.querySelector('#cal-q');
     const c = 4200; // J/kg°C, água
     const T_INICIAL = 20;
+    const calCv = root.querySelector('#calCanvas'), calCtx = calCv.getContext('2d');
+    let fervendo = false, rafCal = null, bubblePhase = 0;
+    function stopCalAnim(){ if(rafCal) cancelAnimationFrame(rafCal); rafCal=null; }
+    function calFrame(){
+      bubblePhase += 0.05;
+      calCtx.clearRect(0,0,calCv.width,calCv.height);
+      // panela
+      calCtx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--border'); calCtx.lineWidth=2;
+      calCtx.strokeRect(80,20,320,60);
+      calCtx.fillStyle='rgba(79,140,255,.18)'; calCtx.fillRect(81,21,318,58);
+      calCtx.font='22px sans-serif'; calCtx.fillText('🔥', 220, 95);
+      if(fervendo){
+        calCtx.fillStyle='rgba(255,255,255,.7)';
+        for(let i=0;i<7;i++){
+          const bx = 100+i*42 + 6*Math.sin(bubblePhase*2+i);
+          const by = 70 - ((bubblePhase*18+i*13)%58);
+          const r = 2.5 + (i%3);
+          calCtx.beginPath(); calCtx.arc(bx,by,r,0,Math.PI*2); calCtx.fill();
+        }
+      }
+      rafCal = requestAnimationFrame(calFrame);
+    }
+    rafCal = requestAnimationFrame(calFrame);
     function updateCal(){
       const m=parseFloat(mS.value), Q=parseFloat(qS.value);
       root.querySelector('#cal-vm').textContent = m;
@@ -1009,6 +1268,7 @@ MODULES.push({
       const QparaFerver = m*c*deltaTparaFerver;
       const st = root.querySelector('#calStatus');
       let tempoFinal, situacao;
+      fervendo = Q > QparaFerver;
       if(Q <= QparaFerver){
         tempoFinal = T_INICIAL + Q/(m*c);
         situacao = 'Toda a energia aumenta a temperatura da água (calor sensível).';
@@ -1044,6 +1304,7 @@ MODULES.push({
       ctx.fillText('comprimento inicial: '+L0+' m', 60, 25);
     }
     matS.addEventListener('change', updateDil); tS.addEventListener('input', updateDil); updateDil();
+    onSimCleanup(stopCalAnim);
   }
 });
 
@@ -1056,6 +1317,12 @@ MODULES.push({
   theory:{
     intro:'A Lei Geral dos Gases relaciona pressão, volume e temperatura de um gás. Transformações especiais fixam uma dessas grandezas: isotérmica (T constante), isobárica (P constante) e isovolumétrica (V constante).',
     analogy:'Cilindros de ar comprimido usados em Equipamentos de Proteção Respiratória (EPR) contêm gás a alta pressão; se aquecidos perto do fogo, a pressão interna pode subir perigosamente mesmo sem mudar de volume.',
+    vars:[['P1, P2','pressão nos estados 1 e 2 (atm ou Pa)'],['V1, V2','volume nos estados 1 e 2 (L ou m³)'],['T1, T2','temperatura absoluta nos estados 1 e 2 (Kelvin)']],
+    example:{
+      statement:'Um cilindro de gás a volume constante está a 2 atm e 300 K. Se for aquecido (perto do fogo) até 450 K, qual a nova pressão?',
+      steps:['Volume constante → P1/T1 = P2/T2','P2 = P1×(T2/T1) = 2×(450/300)'],
+      result:'P2 = 3 atm — a pressão aumentou 50% só pelo aquecimento.'
+    },
     faqs:[
       {q:'O que é uma transformação isotérmica?', a:'É aquela em que a temperatura do gás permanece constante; nela, P·V permanece constante (Lei de Boyle).'},
       {q:'O que é uma transformação isovolumétrica?', a:'É aquela em que o volume do gás não muda; a pressão varia proporcionalmente à temperatura (Lei de Gay-Lussac).'},
@@ -1100,13 +1367,25 @@ MODULES.push({
       update();
     });
     const xS = root.querySelector('#gas-x');
-    function update(){
+    // partículas de gás (posições relativas 0..1 dentro da área ocupada pelo gás)
+    let molecules = Array.from({length:16}, ()=>({x:Math.random(), y:Math.random(), vx:(Math.random()-0.5), vy:(Math.random()-0.5)}));
+    let rafId=null, lastPistonX=320;
+    function stopAnim(){ if(rafId) cancelAnimationFrame(rafId); rafId=null; }
+    onSimCleanup(stopAnim);
+    function computeState(){
       const x = parseFloat(xS.value);
-      root.querySelector('#gas-vx').textContent = x.toFixed(1);
       let P2,V2,T2,label;
       if(tipo==='isotermica'){ T2=T1; V2=V1*x; P2=(P1*V1)/V2; label='Temperatura mantida constante.'; }
       else if(tipo==='isobarica'){ P2=P1; V2=V1*x; T2=(P1*V1*T1)/(P1*V2); label='Pressão mantida constante.'; }
       else { V2=V1; T2=T1*x; P2=(P1*V1*T2)/(V2*T1); label='Volume mantido constante.'; }
+      return {x,P2,V2,T2,label};
+    }
+    function update(){
+      const {x} = computeState();
+      root.querySelector('#gas-vx').textContent = x.toFixed(1);
+    }
+    function frame(){
+      const {P2,V2,T2,label} = computeState();
       root.querySelector('#gasReadout').innerHTML =
         '<div class="readout"><div class="k">Pressão (P2)</div><div class="v">'+fmt(P2,2)+' atm</div></div>'+
         '<div class="readout"><div class="k">Volume (V2)</div><div class="v">'+fmt(V2,2)+' L</div></div>'+
@@ -1121,13 +1400,31 @@ MODULES.push({
       ctx.strokeRect(cylX,cylY,cylW,cylH);
       const vFrac = clamp(V2/ (V1*3), 0.1, 1);
       const pistonX = cylX + cylW*(1-vFrac);
-      ctx.fillStyle='rgba(255,182,72,.25)';
+      lastPistonX = pistonX;
+      ctx.fillStyle='rgba(255,182,72,.18)';
       ctx.fillRect(pistonX, cylY, cylX+cylW-pistonX, cylH);
+      // moléculas: velocidade proporcional à temperatura (agitação térmica)
+      const speedScale = clamp(T2/300, 0.3, 3);
+      const gasLeft = pistonX, gasRight = cylX+cylW;
+      molecules.forEach(mo=>{
+        mo.x += mo.vx*speedScale*0.004;
+        mo.y += mo.vy*speedScale*0.012;
+        if(mo.x<0||mo.x>1) mo.vx*=-1;
+        if(mo.y<0||mo.y>1) mo.vy*=-1;
+        mo.x = clamp(mo.x,0,1); mo.y = clamp(mo.y,0,1);
+        const px = gasLeft + mo.x*(gasRight-gasLeft);
+        const py = cylY + 6 + mo.y*(cylH-12);
+        ctx.fillStyle = 'rgba(255,182,72,.9)';
+        ctx.beginPath(); ctx.arc(px,py,3,0,Math.PI*2); ctx.fill();
+      });
       ctx.fillStyle='#8899bb'; ctx.fillRect(pistonX-6,cylY-6,10,cylH+12);
       ctx.font='12px sans-serif'; ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--muted');
-      ctx.fillText('gás', cylX+cylW-40, cylY+cylH/2);
+      ctx.fillText('gás', cylX+cylW-30, cylY-10);
+      rafId = requestAnimationFrame(frame);
     }
-    xS.addEventListener('input', update); update();
+    xS.addEventListener('input', update);
+    update();
+    rafId = requestAnimationFrame(frame);
   }
 });
 
@@ -1140,6 +1437,12 @@ MODULES.push({
   theory:{
     intro:'A Lei de Ohm relaciona tensão (V), resistência (R) e corrente elétrica (I) em um circuito simples. A potência dissipada em forma de calor (efeito Joule) é o que pode causar incêndios de origem elétrica.',
     analogy:'Um curto-circuito reduz drasticamente a resistência do caminho elétrico; a corrente dispara e a potência dissipada (calor) aumenta violentamente, podendo incendiar a fiação.',
+    vars:[['V','tensão elétrica (volts, V)'],['R','resistência (ohms, Ω)'],['I','corrente elétrica (ampères, A)'],['P','potência elétrica (watts, W)']],
+    example:{
+      statement:'Um resistor de 5 Ω é percorrido por uma corrente de 4 A. Quais são a tensão e a potência dissipada?',
+      steps:['V = R·I = 5×4 = 20 V','P = V·I = 20×4 = 80 W'],
+      result:'Tensão: 20 V — Potência dissipada: 80 W.'
+    },
     faqs:[
       {q:'O que diz a Lei de Ohm?', a:'A tensão elétrica é igual ao produto da resistência pela corrente: V = R·I. Conhecendo duas dessas grandezas, calcula-se a terceira.'},
       {q:'Por que um curto-circuito gera tanto calor?', a:'Porque a resistência do caminho cai muito, fazendo a corrente subir bastante; como P=R·I², o I² muito alto gera grande quantidade de calor mesmo com R baixo.'},
@@ -1170,7 +1473,18 @@ MODULES.push({
     `;
     const cv=root.querySelector('#ohmCanvas'), ctx=cv.getContext('2d');
     const vS=root.querySelector('#oh-v'), rS=root.querySelector('#oh-r');
-    function update(){
+    let rafId=null, dots=[0,0.33,0.66];
+    function stopAnim(){ if(rafId) cancelAnimationFrame(rafId); rafId=null; }
+    onSimCleanup(stopAnim);
+    // caminho do fio: retângulo ao redor da lâmpada
+    const path = [[60,120],[60,30],[420,30],[420,120],[60,120]];
+    function pointOnPath(t){
+      const total = path.length-1;
+      const idx = Math.floor(t*total), f = (t*total)-idx;
+      const a = path[clamp(idx,0,total-1)], b = path[clamp(idx+1,0,total-1)];
+      return [lerp(a[0],b[0],f), lerp(a[1],b[1],f)];
+    }
+    function frame(){
       const V=parseFloat(vS.value), R=parseFloat(rS.value);
       root.querySelector('#oh-vv').textContent=V;
       root.querySelector('#oh-vr').textContent=R;
@@ -1183,15 +1497,26 @@ MODULES.push({
       st.className = risco ? 'status-box warn' : 'status-box ok';
       st.textContent = risco ? 'Potência muito alta — resistência baixa ou tensão alta demais, como em um curto-circuito: risco real de superaquecimento.' : 'Circuito dentro de valores típicos de uma instalação residencial simples.';
       ctx.clearRect(0,0,cv.width,cv.height);
-      const brightness = clamp(P/200,0.05,1);
+      // fio
+      ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--border'); ctx.lineWidth=3;
+      ctx.beginPath(); path.forEach((p,i)=>i===0?ctx.moveTo(p[0],p[1]):ctx.lineTo(p[0],p[1])); ctx.stroke();
+      // corrente: pontos animados, velocidade proporcional a I
+      const speed = clamp(I*0.0025, 0.001, 0.02);
+      dots = dots.map(d=>(d+speed)%1);
+      ctx.fillStyle = risco ? 'rgba(255,92,106,.9)' : 'rgba(79,140,255,.9)';
+      dots.forEach(d=>{ const [x,y]=pointOnPath(d); ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill(); });
+      // lâmpada com brilho pulsante
+      const pulse = 1 + 0.08*Math.sin(performance.now()/120);
+      const brightness = clamp((P/200)*pulse,0.05,1);
       const cx=240, cy=75, rad=35;
       const color = risco ? '255,92,106' : '255,182,72';
       ctx.beginPath(); ctx.arc(cx,cy,rad,0,Math.PI*2);
       ctx.fillStyle='rgba('+color+','+brightness.toFixed(2)+')'; ctx.fill();
       ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--border'); ctx.lineWidth=2; ctx.stroke();
       ctx.font='22px sans-serif'; ctx.fillText('💡', cx-14, cy+8);
+      rafId = requestAnimationFrame(frame);
     }
-    [vS,rS].forEach(s=>s.addEventListener('input', update)); update();
+    rafId = requestAnimationFrame(frame);
   }
 });
 
@@ -1204,6 +1529,12 @@ MODULES.push({
   theory:{
     intro:'Resistores podem ser associados em série (um após o outro, mesma corrente em todos) ou em paralelo (mesma tensão em todos, correntes diferentes). Isso define a resistência equivalente do circuito.',
     analogy:'Luzes de Natal antigas eram ligadas em série (uma queima, todas apagam); já as tomadas de uma casa são ligadas em paralelo (cada aparelho funciona de forma independente).',
+    vars:[['R1, R2','resistências individuais (Ω)'],['Req','resistência equivalente (Ω)'],['V','tensão da fonte (V)'],['I','corrente elétrica (A)']],
+    example:{
+      statement:'Dois resistores, R1=6 Ω e R2=3 Ω, são ligados em paralelo a uma fonte de 12 V. Qual a resistência equivalente e a corrente total?',
+      steps:['1/Req = 1/R1 + 1/R2 = 1/6 + 1/3 = 1/6 + 2/6 = 3/6','Req = 2 Ω','Itotal = V/Req = 12/2'],
+      result:'Req = 2 Ω — Corrente total = 6 A.'
+    },
     faqs:[
       {q:'Como somar resistores em série?', a:'Basta somar diretamente os valores: Req = R1 + R2 + ... A corrente é igual em todos os resistores da série.'},
       {q:'Como somar resistores em paralelo?', a:'O inverso da resistência equivalente é a soma dos inversos: 1/Req = 1/R1 + 1/R2 + ... A tensão é igual em todos os ramos.'},
@@ -1250,7 +1581,11 @@ MODULES.push({
       update();
     });
     const r1S=root.querySelector('#ci-r1'), r2S=root.querySelector('#ci-r2'), vS=root.querySelector('#ci-v');
-    function update(){
+    let rafId=null, dSerie=0, dPar1=0, dPar2=0;
+    function stopAnim(){ if(rafId) cancelAnimationFrame(rafId); rafId=null; }
+    onSimCleanup(stopAnim);
+    function update(){ /* valores recalculados a cada frame */ }
+    function frame(){
       const R1=parseFloat(r1S.value), R2=parseFloat(r2S.value), V=parseFloat(vS.value);
       root.querySelector('#ci-vr1').textContent=R1;
       root.querySelector('#ci-vr2').textContent=R2;
@@ -1270,10 +1605,17 @@ MODULES.push({
       ctx.clearRect(0,0,cv.width,cv.height);
       ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--border'); ctx.lineWidth=2;
       ctx.font='12px sans-serif'; ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--muted');
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent');
       if(config==='serie'){
         ctx.strokeRect(60,65,150,20); ctx.strokeRect(260,65,150,20);
         ctx.beginPath(); ctx.moveTo(20,75); ctx.lineTo(60,75); ctx.moveTo(210,75); ctx.lineTo(260,75); ctx.moveTo(410,75); ctx.lineTo(460,75); ctx.stroke();
         ctx.fillText('R1', 120, 60); ctx.fillText('R2', 320, 60);
+        dSerie = (dSerie + clamp(Itot*0.004,0.002,0.03)) % 1;
+        for(let i=0;i<4;i++){
+          const d = (dSerie + i*0.25) % 1;
+          const x = 20 + d*440;
+          ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,75,3.5,0,Math.PI*2); ctx.fill();
+        }
       } else {
         ctx.strokeRect(150,30,150,20); ctx.strokeRect(150,100,150,20);
         ctx.beginPath();
@@ -1281,9 +1623,17 @@ MODULES.push({
         ctx.moveTo(300,40); ctx.lineTo(300,110); ctx.moveTo(300,75); ctx.lineTo(460,75);
         ctx.stroke();
         ctx.fillText('R1', 210, 25); ctx.fillText('R2', 210, 125);
+        dPar1 = (dPar1 + clamp(I1*0.004,0.002,0.03)) % 1;
+        dPar2 = (dPar2 + clamp(I2*0.004,0.002,0.03)) % 1;
+        const x1 = 150 + dPar1*150, x2 = 150 + dPar2*150;
+        ctx.fillStyle=accent;
+        ctx.beginPath(); ctx.arc(x1,40,3.5,0,Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x2,110,3.5,0,Math.PI*2); ctx.fill();
       }
+      rafId = requestAnimationFrame(frame);
     }
-    [r1S,r2S,vS].forEach(s=>s.addEventListener('input', update)); update();
+    [r1S,r2S,vS].forEach(s=>s.addEventListener('input', update));
+    rafId = requestAnimationFrame(frame);
   }
 });
 
@@ -1296,6 +1646,12 @@ MODULES.push({
   theory:{
     intro:'Cargas elétricas de mesmo sinal se repelem, e de sinais opostos se atraem, com uma força que diminui rapidamente com a distância (Lei de Coulomb). Correntes elétricas também criam campos magnéticos, usados em eletroímãs.',
     analogy:'É parecido com dois ímãs: aproximar polos iguais custa força (repulsão), e polos opostos "grudam" sozinhos (atração) — com cargas elétricas funciona de forma semelhante.',
+    vars:[['F','força elétrica entre as cargas (N)'],['k','constante eletrostática ≈ 9×10⁹ N·m²/C²'],['q1, q2','valores das cargas (Coulombs, C)'],['d','distância entre as cargas (m)']],
+    example:{
+      statement:'Duas cargas de 2 μC (2×10⁻⁶ C) cada estão separadas por 3 m. Qual a força elétrica entre elas?',
+      steps:['F = k·|q1·q2|/d² = 9×10⁹ × (2×10⁻⁶×2×10⁻⁶) / 3²','F = 9×10⁹ × 4×10⁻¹² / 9'],
+      result:'F = 0,004 N = 4 mN.'
+    },
     faqs:[
       {q:'Cargas de mesmo sinal se atraem ou repelem?', a:'Se repelem. Cargas de sinais opostos (uma positiva e uma negativa) se atraem.'},
       {q:'O que acontece com a força elétrica se a distância dobra?', a:'Ela cai para 1/4 do valor original, pois a Lei de Coulomb tem o quadrado da distância no denominador.'},
@@ -1322,6 +1678,7 @@ MODULES.push({
           <div class="seg" id="q2Seg"><button data-s="1">Positiva</button><button data-s="-1">Negativa</button></div></div>
         <div class="control-row"><label>Distância (d): <span class="val" id="co-vd">2</span> m</label>
           <input type="range" id="co-d" min="0.5" max="10" step="0.5" value="2"></div>
+        <button class="btn btn-primary" id="coRelease" style="align-self:flex-start;">▶ Soltar as cargas</button>
       </div>
       <div class="readout-grid" id="coReadout"></div>
       <div class="status-box ok" id="coStatus"></div>
@@ -1339,20 +1696,42 @@ MODULES.push({
     let s1=1, s2=-1;
     root.querySelector('#q1Seg button[data-s="1"]').classList.add('active');
     root.querySelector('#q2Seg button[data-s="-1"]').classList.add('active');
-    root.querySelector('#q1Seg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b)return; s1=parseFloat(b.dataset.s); root.querySelectorAll('#q1Seg button').forEach(x=>x.classList.toggle('active',x===b)); update(); });
-    root.querySelector('#q2Seg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b)return; s2=parseFloat(b.dataset.s); root.querySelectorAll('#q2Seg button').forEach(x=>x.classList.toggle('active',x===b)); update(); });
+    const releaseBtn = root.querySelector('#coRelease');
+    let px1=140, px2=340, vel1=0, vel2=0, released=false, rafId=null;
+    function stopAnim(){ if(rafId) cancelAnimationFrame(rafId); rafId=null; released=false; vel1=0; vel2=0; releaseBtn.textContent='▶ Soltar as cargas'; }
+    onSimCleanup(stopAnim);
+    function resetPositions(){ px1=140; px2=340; }
+    root.querySelector('#q1Seg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b)return; s1=parseFloat(b.dataset.s); root.querySelectorAll('#q1Seg button').forEach(x=>x.classList.toggle('active',x===b)); stopAnim(); resetPositions(); draw(); });
+    root.querySelector('#q2Seg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b)return; s2=parseFloat(b.dataset.s); root.querySelectorAll('#q2Seg button').forEach(x=>x.classList.toggle('active',x===b)); stopAnim(); resetPositions(); draw(); });
     const dS=root.querySelector('#co-d');
     const k=9e9, q=1e-6; // carga fixa de 1 micro-Coulomb para fins didáticos
-    function update(){
-      const d=parseFloat(dS.value);
-      root.querySelector('#co-vd').textContent=d;
-      const F = k*q*q/(d*d);
+    releaseBtn.addEventListener('click', ()=>{
+      if(released){ stopAnim(); resetPositions(); draw(); return; }
+      released = true; releaseBtn.textContent='↺ Reposicionar';
+      function step(){
+        const d = Math.max(Math.abs(px2-px1),20);
+        const atracao = (s1*s2) < 0;
+        const accel = clamp(3000/(d*d), 0.02, 2) * (atracao ? 1 : -1);
+        vel1 -= accel*0.5; vel2 += accel*0.5;
+        vel1*=0.995; vel2*=0.995;
+        px1 += vel1; px2 += vel2;
+        px1 = clamp(px1, 40, 440); px2 = clamp(px2, 40, 440);
+        draw();
+        if(Math.abs(px2-px1) > 24 && Math.abs(px2-px1) < 420){ rafId = requestAnimationFrame(step); }
+        else { rafId=null; }
+      }
+      rafId = requestAnimationFrame(step);
+    });
+    function draw(){
       const atracao = (s1*s2) < 0;
+      const dReal = parseFloat(dS.value);
+      root.querySelector('#co-vd').textContent = dReal;
+      const F = k*q*q/(dReal*dReal);
       root.querySelector('#coReadout').innerHTML =
         '<div class="readout"><div class="k">Força (F)</div><div class="v">'+fmt(F,3)+' N</div></div>';
-      root.querySelector('#coStatus').textContent = atracao ? 'Cargas de sinais opostos: força de ATRAÇÃO.' : 'Cargas de mesmo sinal: força de REPULSÃO.';
+      root.querySelector('#coStatus').textContent = (released ? '▶ ' : '') + (atracao ? 'Cargas de sinais opostos: força de ATRAÇÃO' + (released?' — observe-as se aproximando.':'.') : 'Cargas de mesmo sinal: força de REPULSÃO' + (released?' — observe-as se afastando.':'.'));
       ctx.clearRect(0,0,cv.width,cv.height);
-      const cy=70, x1=140, x2=340;
+      const cy=70, x1=px1, x2=px2;
       ctx.font='26px sans-serif';
       ctx.fillText(s1>0?'⊕':'⊖', x1-13, cy+9);
       ctx.fillText(s2>0?'⊕':'⊖', x2-13, cy+9);
@@ -1362,7 +1741,7 @@ MODULES.push({
       ctx.beginPath(); ctx.moveTo(x1+20, cy-30); ctx.lineTo(x1+20+arrowDir*20, cy-30); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x2-20, cy-30); ctx.lineTo(x2-20-arrowDir*20, cy-30); ctx.stroke();
     }
-    dS.addEventListener('input', update); update();
+    dS.addEventListener('input', draw); draw();
 
     const iS=root.querySelector('#em-i'), nS=root.querySelector('#em-n');
     function updateEm(){
@@ -1385,6 +1764,12 @@ MODULES.push({
   theory:{
     intro:'Espelhos e lentes formam imagens a partir da reflexão ou refração da luz. A posição e o tipo de imagem — real/virtual, direita/invertida, ampliada/reduzida — dependem da distância do objeto e da distância focal.',
     analogy:'Lanternas e faróis de viaturas usam espelhos parabólicos para concentrar a luz; óculos de proteção e máscaras usam lentes para corrigir ou proteger a visão.',
+    vars:[['f','distância focal (cm)'],['do','distância do objeto até a lente/espelho (cm)'],['di','distância da imagem (cm)'],['m','ampliação (sem unidade); negativo = invertida']],
+    example:{
+      statement:'Uma lente convergente tem f=10 cm. Um objeto é colocado a do=15 cm. Onde se forma a imagem e qual sua ampliação?',
+      steps:['1/f = 1/do + 1/di → 1/di = 1/10 − 1/15 = (3−2)/30 = 1/30','di = 30 cm','m = −di/do = −30/15 = −2'],
+      result:'Imagem real, invertida, a 30 cm, ampliada 2 vezes (m=−2).'
+    },
     faqs:[
       {q:'O que é imagem real e imagem virtual?', a:'Imagem real se forma onde os raios de luz realmente se cruzam, podendo ser projetada em uma tela; imagem virtual é formada pelo prolongamento dos raios, e não pode ser projetada.'},
       {q:'Espelho côncavo e convexo: qual a diferença?', a:'O côncavo pode formar imagens reais ou virtuais, dependendo da posição do objeto; o convexo, como em retrovisores, sempre forma imagens virtuais, direitas e reduzidas, com campo de visão maior.'},
@@ -1432,23 +1817,52 @@ MODULES.push({
       root.querySelector('#opStatus').textContent = tipo;
 
       ctx.clearRect(0,0,cv.width,cv.height);
-      const axisY=80, lensX=240;
-      ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--border'); ctx.lineWidth=1;
+      const axisY=80, lensX=240, scale=3, focalPx = f*scale*0.4;
+      const border=getComputedStyle(document.documentElement).getPropertyValue('--border');
+      const accent=getComputedStyle(document.documentElement).getPropertyValue('--accent');
+      const good=getComputedStyle(document.documentElement).getPropertyValue('--good');
+      const danger=getComputedStyle(document.documentElement).getPropertyValue('--danger');
+      const warn=getComputedStyle(document.documentElement).getPropertyValue('--warn');
+      const muted=getComputedStyle(document.documentElement).getPropertyValue('--muted');
+      ctx.strokeStyle=border; ctx.lineWidth=1;
       ctx.beginPath(); ctx.moveTo(10,axisY); ctx.lineTo(470,axisY); ctx.stroke();
-      ctx.lineWidth=3; ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--accent');
+      // pontos focais
+      ctx.fillStyle=muted;
+      ctx.beginPath(); ctx.arc(lensX-focalPx,axisY,2.5,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(lensX+focalPx,axisY,2.5,0,Math.PI*2); ctx.fill();
+      ctx.font='10px sans-serif'; ctx.fillText('F', lensX-focalPx-3, axisY+14); ctx.fillText('F', lensX+focalPx-3, axisY+14);
+      ctx.lineWidth=3; ctx.strokeStyle=accent;
       ctx.beginPath(); ctx.moveTo(lensX,20); ctx.lineTo(lensX,140); ctx.stroke();
-      const scale = 3;
-      const objX = lensX - doo*scale*0.4;
-      ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--good');
-      ctx.beginPath(); ctx.moveTo(clamp(objX,15,470),axisY); ctx.lineTo(clamp(objX,15,470),axisY-30); ctx.stroke();
+      const objX = clamp(lensX - doo*scale*0.4, 12, 470);
+      const objTopY = axisY-30;
+      // objeto
+      ctx.strokeStyle=good; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(objX,axisY); ctx.lineTo(objX,objTopY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(objX-4,objTopY+6); ctx.lineTo(objX,objTopY); ctx.lineTo(objX+4,objTopY+6); ctx.stroke();
+
       if(isFinite(di)){
-        const imgX = lensX + di*scale*0.4*Math.sign(di);
-        ctx.strokeStyle = di>0 ? getComputedStyle(document.documentElement).getPropertyValue('--danger') : getComputedStyle(document.documentElement).getPropertyValue('--warn');
-        const imgH = -30*m;
-        ctx.beginPath(); ctx.moveTo(clamp(imgX,15,470),axisY); ctx.lineTo(clamp(imgX,15,470),axisY-clamp(imgH,-70,70)); ctx.stroke();
+        const imgX = clamp(lensX + di*scale*0.4*Math.sign(di), 12, 470);
+        const imgTopY = axisY - clamp(-30*m,-70,70);
+        const real = di>0;
+        const rayColor = real ? danger : warn;
+        ctx.strokeStyle = rayColor; ctx.lineWidth=1.3;
+        if(real) ctx.setLineDash([]); else ctx.setLineDash([4,3]);
+        // Raio 1: paralelo ao eixo até a lente, depois (real) converge no foco-imagem / (virtual) extensão até a imagem
+        ctx.beginPath(); ctx.moveTo(objX,objTopY); ctx.lineTo(lensX,objTopY); ctx.lineTo(imgX,imgTopY); ctx.stroke();
+        // Raio 2: passa pelo centro da lente, sem desviar
+        ctx.beginPath(); ctx.moveTo(objX,objTopY); ctx.lineTo(imgX,imgTopY); ctx.stroke();
+        // Raio 3: passa pelo foco-objeto antes da lente, sai paralelo ao eixo até a lente
+        ctx.beginPath(); ctx.moveTo(objX,objTopY); ctx.lineTo(lensX, axisY); ctx.lineTo(imgX, imgTopY); ctx.stroke();
+        ctx.setLineDash([]);
+        // imagem
+        ctx.lineWidth=2;
+        ctx.beginPath(); ctx.moveTo(imgX,axisY); ctx.lineTo(imgX,imgTopY); ctx.stroke();
+        ctx.beginPath();
+        const arrowUp = imgTopY < axisY;
+        ctx.moveTo(imgX-4, imgTopY+(arrowUp?6:-6)); ctx.lineTo(imgX,imgTopY); ctx.lineTo(imgX+4, imgTopY+(arrowUp?6:-6)); ctx.stroke();
       }
-      ctx.font='11px sans-serif'; ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--muted');
-      ctx.fillText('objeto', clamp(objX,15,470)-14, axisY-36); ctx.fillText('lente', lensX-12, 15);
+      ctx.font='11px sans-serif'; ctx.fillStyle=muted;
+      ctx.fillText('objeto', objX-14, objTopY-6); ctx.fillText('lente', lensX-12, 15);
     }
     [fS,oS].forEach(s=>s.addEventListener('input', update)); update();
   }
@@ -1463,6 +1877,12 @@ MODULES.push({
   theory:{
     intro:'Ondas transportam energia sem transportar matéria. A velocidade de propagação, a frequência e o comprimento de onda estão sempre relacionados pela equação fundamental da ondulatória.',
     analogy:'O rádio comunicador usado pelo bombeiro transmite por ondas eletromagnéticas: a frequência do canal define, junto com a velocidade da luz, o comprimento de onda do sinal.',
+    vars:[['v','velocidade de propagação (m/s)'],['λ','comprimento de onda (m)'],['f','frequência (Hz)'],['T','período (s)']],
+    example:{
+      statement:'Uma onda sonora se propaga a 340 m/s com frequência de 170 Hz. Qual seu comprimento de onda e período?',
+      steps:['v = λ·f → λ = v/f = 340/170 = 2 m','T = 1/f = 1/170 ≈ 0,0059 s'],
+      result:'λ = 2 m — T ≈ 5,9 ms.'
+    },
     faqs:[
       {q:'O que é frequência de uma onda?', a:'É o número de oscilações completas realizadas por segundo, medida em Hertz (Hz).'},
       {q:'O que é comprimento de onda?', a:'É a distância entre dois pontos equivalentes consecutivos da onda, por exemplo, entre duas cristas.'},
@@ -1492,7 +1912,12 @@ MODULES.push({
     `;
     const cv=root.querySelector('#ondaCanvas'), ctx=cv.getContext('2d');
     const vS=root.querySelector('#on-v'), fS=root.querySelector('#on-f');
-    function update(){
+    let phase=0, rafId=null, lastTs=null;
+    function stopAnim(){ if(rafId) cancelAnimationFrame(rafId); rafId=null; lastTs=null; }
+    onSimCleanup(stopAnim);
+    function frame(ts){
+      if(lastTs===null) lastTs=ts;
+      const dt=(ts-lastTs)/1000; lastTs=ts;
       const v=parseFloat(vS.value), f=parseFloat(fS.value);
       root.querySelector('#on-vv').textContent=v;
       root.querySelector('#on-vf').textContent=f;
@@ -1505,15 +1930,17 @@ MODULES.push({
       ctx.beginPath();
       const amp=40, midY=75, pxPerM = 40;
       const pxWavelength = clamp(lambda*pxPerM, 10, 2000);
+      phase += dt * v * (2*Math.PI/pxWavelength) * pxPerM * 0.6; // avança a fase proporcional à velocidade
       for(let x=0;x<=460;x++){
-        const y = midY + amp*Math.sin(2*Math.PI*x/pxWavelength);
+        const y = midY + amp*Math.sin(2*Math.PI*x/pxWavelength - phase);
         if(x===0) ctx.moveTo(x+10,y); else ctx.lineTo(x+10,y);
       }
       ctx.stroke();
       ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--border');
       ctx.beginPath(); ctx.moveTo(10,midY); ctx.lineTo(470,midY); ctx.stroke();
+      rafId = requestAnimationFrame(frame);
     }
-    [vS,fS].forEach(s=>s.addEventListener('input', update)); update();
+    rafId = requestAnimationFrame(frame);
   }
 });
 
@@ -1526,6 +1953,12 @@ MODULES.push({
   theory:{
     intro:'O som é uma onda mecânica que precisa de um meio material para se propagar. Sua frequência determina a altura (grave/agudo) e sua amplitude está ligada à intensidade (volume).',
     analogy:'A sirene de uma viatura parece mais aguda quando ela se aproxima de você e mais grave quando se afasta — esse é o Efeito Doppler, muito perceptível em deslocamentos de emergência.',
+    vars:[['f','frequência emitida pela fonte (Hz)'],["f'",'frequência percebida pelo observador (Hz)'],['v_som','velocidade do som no ar ≈ 340 m/s'],['v_fonte','velocidade da fonte sonora (m/s)']],
+    example:{
+      statement:'Uma viatura emite sirene de 500 Hz e se aproxima de você a 30 m/s. Qual a frequência percebida?',
+      steps:["f' = f·v_som/(v_som − v_fonte) = 500×340/(340−30)","f' = 500×340/310"],
+      result:"f' ≈ 548 Hz (som percebido mais agudo)."
+    },
     faqs:[
       {q:'O que determina se um som é grave ou agudo?', a:'A frequência: sons de alta frequência são agudos, e de baixa frequência são graves.'},
       {q:'Por que a sirene muda de tom quando a viatura passa por você?', a:'Pelo Efeito Doppler: ao se aproximar, as frentes de onda chegam mais "comprimidas" (frequência percebida maior); ao se afastar, chegam mais "espaçadas" (frequência percebida menor).'},
@@ -1552,6 +1985,7 @@ MODULES.push({
         <div class="control-row"><label>Movimento</label>
           <div class="seg" id="acSeg"><button data-m="aprox">Aproximando</button><button data-m="afasta">Afastando</button></div></div>
       </div>
+      <canvas id="acCanvas" width="480" height="130" aria-label="Viatura se movendo com frentes de onda sonora"></canvas>
       <div class="readout-grid" id="acReadout"></div>
       <div class="status-box ok" id="acStatus"></div>
     `;
@@ -1563,8 +1997,14 @@ MODULES.push({
       const b=e.target.closest('button'); if(!b) return;
       mov=b.dataset.m;
       root.querySelectorAll('#acSeg button').forEach(x=>x.classList.toggle('active', x===b));
-      update();
+      carX = mov==='aprox' ? 20 : 440;
+      wavefronts = [];
     });
+    const cv = root.querySelector('#acCanvas'), ctx = cv.getContext('2d');
+    const obsX = 460, obsY = 65;
+    let carX = 20, wavefronts = [], rafId=null, lastEmit=0;
+    function stopAnim(){ if(rafId) cancelAnimationFrame(rafId); rafId=null; }
+    onSimCleanup(stopAnim);
     function update(){
       const f=parseFloat(fS.value), vf=parseFloat(sS.value);
       root.querySelector('#ac-vf').textContent=f;
@@ -1575,8 +2015,33 @@ MODULES.push({
       root.querySelector('#acStatus').textContent = mov==='aprox'
         ? 'A viatura se aproxima: o som é percebido mais AGUDO ('+fmt(fPercebida,0)+' Hz, acima dos '+f+' Hz emitidos).'
         : 'A viatura se afasta: o som é percebido mais GRAVE ('+fmt(fPercebida,0)+' Hz, abaixo dos '+f+' Hz emitidos).';
+      return {f,vf};
     }
-    [fS,sS].forEach(s=>s.addEventListener('input', update)); update();
+    [fS,sS].forEach(s=>s.addEventListener('input', update));
+    function frame(ts){
+      const {f,vf} = update();
+      const dirSign = mov==='aprox' ? 1 : -1;
+      const carSpeedPx = clamp(vf*0.12, 0.3, 6);
+      carX += dirSign*carSpeedPx*0.6;
+      if(carX>470 || carX<10){ carX = mov==='aprox'?20:440; wavefronts=[]; }
+      // emite uma frente de onda periodicamente (frequência visual proporcional a f, limitada)
+      if(ts - lastEmit > clamp(500 - f/6, 60, 480)){ wavefronts.push({x:carX, r:0}); lastEmit = ts; }
+      wavefronts = wavefronts.filter(w=>w.r<300).map(w=>({x:w.x, r:w.r + 2.2}));
+      ctx.clearRect(0,0,cv.width,cv.height);
+      const border=getComputedStyle(document.documentElement).getPropertyValue('--border');
+      ctx.strokeStyle=border; ctx.lineWidth=1;
+      wavefronts.forEach(w=>{
+        ctx.globalAlpha = clamp(1-w.r/300,0.05,0.6);
+        ctx.beginPath(); ctx.arc(w.x,65,w.r,0,Math.PI*2); ctx.stroke();
+      });
+      ctx.globalAlpha=1;
+      ctx.font='26px sans-serif'; ctx.fillText('🚨', carX-13, 73);
+      ctx.font='22px sans-serif'; ctx.fillText('🧑', obsX-11, 73);
+      ctx.font='11px sans-serif'; ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--muted');
+      ctx.fillText('observador', obsX-24, 95);
+      rafId = requestAnimationFrame(frame);
+    }
+    rafId = requestAnimationFrame(frame);
   }
 });
 
@@ -1589,6 +2054,12 @@ MODULES.push({
   theory:{
     intro:'Um pêndulo simples oscila com um período que depende apenas do comprimento do fio e da gravidade local — não depende da massa nem, para pequenas amplitudes, da amplitude do movimento.',
     analogy:'Uma corda de resgate com uma pessoa presa na ponta, balançando, comporta-se de forma semelhante a um pêndulo, o que ajuda a prever seu movimento.',
+    vars:[['T','período de oscilação (s)'],['L','comprimento do fio/corda (m)'],['g','aceleração da gravidade local (m/s²)']],
+    example:{
+      statement:'Uma corda de 1 m de comprimento balança como um pêndulo na Terra (g=10 m/s²). Qual o período de oscilação?',
+      steps:['T = 2π·√(L/g) = 2π·√(1/10) = 2π×0,316'],
+      result:'T ≈ 1,99 s (praticamente 2 segundos por oscilação completa).'
+    },
     faqs:[
       {q:'O período do pêndulo depende da massa?', a:'Não. Para pequenas oscilações, o período depende apenas do comprimento do fio (L) e da aceleração da gravidade (g), não da massa do corpo.'},
       {q:'O que acontece com o período em locais de gravidade menor, como a Lua?', a:'O período aumenta, pois T é inversamente proporcional à raiz quadrada de g — com g menor, o pêndulo oscila mais devagar.'},
@@ -1623,24 +2094,37 @@ MODULES.push({
     `;
     const cv=root.querySelector('#pendCanvas'), ctx=cv.getContext('2d');
     const lS=root.querySelector('#pe-l'), gS=root.querySelector('#pe-g');
-    function update(){
+    let elapsed=0, rafId=null, lastTs=null;
+    const amplitude = Math.PI/6; // amplitude pequena (~30°), consistente com T=2π√(L/g)
+    function stopAnim(){ if(rafId) cancelAnimationFrame(rafId); rafId=null; lastTs=null; }
+    onSimCleanup(stopAnim);
+    function frame(ts){
+      if(lastTs===null) lastTs=ts;
+      const dt=(ts-lastTs)/1000; lastTs=ts;
       const L=parseFloat(lS.value), g=parseFloat(gS.value);
       root.querySelector('#pe-vl').textContent=L;
       const T = 2*Math.PI*Math.sqrt(L/g);
       root.querySelector('#peReadout').innerHTML =
         '<div class="readout"><div class="k">Período (T)</div><div class="v">'+fmt(T,2)+' s</div></div>'+
         '<div class="readout"><div class="k">Frequência</div><div class="v">'+fmt(1/T,2)+' Hz</div></div>';
+      elapsed += dt;
+      const ang = amplitude * Math.cos(2*Math.PI*elapsed/T); // MHS: θ(t) = θ0·cos(2π t/T)
       ctx.clearRect(0,0,cv.width,cv.height);
       const pivotX=240, pivotY=20;
       const lenPx = clamp(L*15, 20, 160);
-      const ang = Math.PI/7;
       const bobX = pivotX + lenPx*Math.sin(ang), bobY = pivotY + lenPx*Math.cos(ang);
       ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--border'); ctx.lineWidth=2;
       ctx.beginPath(); ctx.moveTo(pivotX,pivotY); ctx.lineTo(bobX,bobY); ctx.stroke();
+      // arco da trajetória
+      ctx.setLineDash([3,4]);
+      ctx.beginPath(); ctx.arc(pivotX,pivotY,lenPx, Math.PI/2-amplitude, Math.PI/2+amplitude); ctx.stroke();
+      ctx.setLineDash([]);
       ctx.beginPath(); ctx.arc(pivotX,pivotY,4,0,Math.PI*2); ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--muted'); ctx.fill();
       ctx.beginPath(); ctx.arc(bobX,bobY,14,0,Math.PI*2); ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--accent'); ctx.fill();
+      rafId = requestAnimationFrame(frame);
     }
-    [lS,gS].forEach(s=>s.addEventListener('input', update)); update();
+    [lS,gS].forEach(s=>s.addEventListener('input', ()=>{ elapsed=0; }));
+    rafId = requestAnimationFrame(frame);
   }
 });
 
@@ -1653,6 +2137,12 @@ MODULES.push({
   theory:{
     intro:'O efeito fotoelétrico mostra que a luz pode arrancar elétrons de um metal, desde que sua frequência seja suficiente. Já o decaimento radioativo descreve como a quantidade de material radioativo diminui pela metade a cada "meia-vida".',
     analogy:'Em acidentes envolvendo materiais radioativos, conhecer a meia-vida ajuda as equipes a estimar por quanto tempo uma área permanecerá perigosa.',
+    vars:[['Ec','energia cinética do elétron emitido (eV ou J)'],['h','constante de Planck (≈4,136×10⁻¹⁵ eV·s)'],['f','frequência da luz incidente (Hz)'],['W','função trabalho do material (eV)'],['N, N0','quantidade restante e inicial do material radioativo'],['t','tempo decorrido'],['T','meia-vida do material']],
+    example:{
+      statement:'Uma amostra radioativa de 800 g tem meia-vida de 5 dias. Quanto restará após 15 dias?',
+      steps:['Número de meias-vidas decorridas: n = t/T = 15/5 = 3','N = N0×(1/2)ⁿ = 800×(1/2)³ = 800/8'],
+      result:'Restarão 100 g da amostra original.'
+    },
     faqs:[
       {q:'O que é a função trabalho de um material?', a:'É a energia mínima necessária para arrancar um elétron da superfície do material; a luz só provoca emissão se sua energia (h·f) for maior ou igual a esse valor.'},
       {q:'O que é meia-vida?', a:'É o tempo necessário para que metade dos núcleos de uma amostra radioativa decaia, se transformando em outro elemento/isótopo.'},
@@ -1677,10 +2167,12 @@ MODULES.push({
           <input type="range" id="de-t" min="1" max="30" step="1" value="10"></div>
         <div class="control-row"><label>Tempo decorrido: <span class="val" id="de-vd">10</span> dias</label>
           <input type="range" id="de-d" min="0" max="60" step="1" value="10"></div>
+        <button class="btn btn-primary" id="decPlay" style="align-self:flex-start;">▶ Avançar o tempo</button>
       </div>
       <div class="readout-grid" id="deReadout"></div>
 
       <h3 style="margin-top:22px;">Efeito fotoelétrico</h3>
+      <canvas id="fotoCanvas" width="480" height="110" aria-label="Luz incidindo sobre uma placa metálica"></canvas>
       <div class="sim-controls">
         <div class="control-row"><label>Frequência da luz (×10¹⁴ Hz): <span class="val" id="fo-vf">6</span></label>
           <input type="range" id="fo-f" min="1" max="15" step="0.5" value="6"></div>
@@ -1696,10 +2188,25 @@ MODULES.push({
     `;
     const cv=root.querySelector('#decCanvas'), ctx=cv.getContext('2d');
     const tS=root.querySelector('#de-t'), dS=root.querySelector('#de-d');
+    const decPlay = root.querySelector('#decPlay');
+    let decRaf=null;
+    function stopDecAnim(){ if(decRaf) cancelAnimationFrame(decRaf); decRaf=null; decPlay.textContent='▶ Avançar o tempo'; }
+    decPlay.addEventListener('click', ()=>{
+      if(decRaf){ stopDecAnim(); return; }
+      decPlay.textContent='⏸ Parar';
+      function step(){
+        let t = parseFloat(dS.value) + 0.3;
+        if(t > 60){ t = 0; }
+        dS.value = t;
+        updateDec();
+        decRaf = requestAnimationFrame(step);
+      }
+      decRaf = requestAnimationFrame(step);
+    });
     function updateDec(){
       const T=parseFloat(tS.value), t=parseFloat(dS.value);
       root.querySelector('#de-vt').textContent=T;
-      root.querySelector('#de-vd').textContent=t;
+      root.querySelector('#de-vd').textContent=fmt(t,1);
       const frac = Math.pow(0.5, t/T);
       root.querySelector('#deReadout').innerHTML =
         '<div class="readout"><div class="k">Fração restante</div><div class="v">'+fmt(frac*100,1)+' %</div></div>'+
@@ -1717,17 +2224,20 @@ MODULES.push({
       ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--danger');
       ctx.beginPath(); ctx.arc(markX, 120-100*frac, 4,0,Math.PI*2); ctx.fill();
     }
-    [tS,dS].forEach(s=>s.addEventListener('input', updateDec)); updateDec();
+    [tS,dS].forEach(s=>s.addEventListener('input', ()=>{ stopDecAnim(); updateDec(); })); updateDec();
 
     const foF=root.querySelector('#fo-f'), foW=root.querySelector('#fo-w');
     const h_eV = 4.136e-15; // eV·s
-    function updateFoto(){
+    const fcv = root.querySelector('#fotoCanvas'), fctx = fcv.getContext('2d');
+    let fotoRaf=null, electrons=[], lastElecEmit=0;
+    function fotoFrame(ts){
       const freq = parseFloat(foF.value)*1e14;
       root.querySelector('#fo-vf').textContent = parseFloat(foF.value);
       const W = parseFloat(foW.value);
       const energiaFoton = h_eV*freq;
+      const emite = energiaFoton >= W;
       const st = root.querySelector('#foStatus');
-      if(energiaFoton >= W){
+      if(emite){
         const Ec = energiaFoton - W;
         st.className='status-box ok';
         st.textContent = 'Energia do fóton ('+fmt(energiaFoton,2)+' eV) supera a função trabalho ('+W+' eV): HÁ emissão de elétrons, com energia cinética de '+fmt(Ec,2)+' eV.';
@@ -1735,8 +2245,27 @@ MODULES.push({
         st.className='status-box warn';
         st.textContent = 'Energia do fóton ('+fmt(energiaFoton,2)+' eV) é menor que a função trabalho ('+W+' eV): NÃO há emissão de elétrons, independente da intensidade da luz.';
       }
+      fctx.clearRect(0,0,fcv.width,fcv.height);
+      // placa metálica
+      fctx.fillStyle='#8899bb'; fctx.fillRect(220,20,20,70);
+      fctx.font='11px sans-serif'; fctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--muted');
+      fctx.fillText('metal', 212, 100);
+      // raios de luz incidindo
+      fctx.strokeStyle='rgba(255,220,80,.8)'; fctx.lineWidth=2;
+      for(let i=0;i<4;i++){ fctx.beginPath(); fctx.moveTo(30+i*40, 10+i*6); fctx.lineTo(220, 40+i*8); fctx.stroke(); }
+      fctx.font='20px sans-serif'; fctx.fillText('💡', 10, 40);
+      if(emite){
+        if(ts-lastElecEmit > 220){ electrons.push({x:242, y:40+Math.random()*30, vx: 1.5+Math.random()}); lastElecEmit=ts; }
+      }
+      electrons = electrons.filter(e=>e.x<470).map(e=>({...e, x:e.x+e.vx*2}));
+      fctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--danger');
+      electrons.forEach(e=>{ fctx.beginPath(); fctx.arc(e.x,e.y,3.5,0,Math.PI*2); fctx.fill(); });
+      fotoRaf = requestAnimationFrame(fotoFrame);
     }
-    foF.addEventListener('input', updateFoto); foW.addEventListener('change', updateFoto); updateFoto();
+    foF.addEventListener('input', ()=>{ electrons=[]; }); foW.addEventListener('change', ()=>{ electrons=[]; });
+    fotoRaf = requestAnimationFrame(fotoFrame);
+
+    onSimCleanup(()=>{ stopDecAnim(); if(fotoRaf) cancelAnimationFrame(fotoRaf); });
   }
 });
 
@@ -1811,6 +2340,7 @@ function updatePromptBox(module){
 }
 
 function renderLesson(){
+  runSimCleanup();
   const module = MODULES[state.currentIndex];
   const area = document.getElementById('lessonArea');
   area.innerHTML='';
